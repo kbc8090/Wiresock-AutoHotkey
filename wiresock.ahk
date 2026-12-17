@@ -197,6 +197,24 @@ ApplyTrayIcon(Force := false) {
     Applied := Key
 }
 
+; Width in pixels of Str in the font Windows uses for tooltips (the "status" font from
+; SystemParametersInfo). DrawText substitutes fonts for missing characters like Windows'
+; tooltips do, so the dash is measured the way it will be drawn.
+TextWidth(Str) {
+    static hDC := 0
+    if (!hDC) {
+        NCM := Buffer(504, 0)                       ; NONCLIENTMETRICSW
+        NumPut("UInt", 504, NCM, 0)
+        DllCall("SystemParametersInfoW", "UInt", 0x29, "UInt", 504, "Ptr", NCM, "UInt", 0)   ; SPI_GETNONCLIENTMETRICS
+        hFont := DllCall("CreateFontIndirectW", "Ptr", NCM.Ptr + 316, "Ptr")                   ; lfStatusFont
+        hDC := DllCall("CreateCompatibleDC", "Ptr", 0, "Ptr")
+        DllCall("SelectObject", "Ptr", hDC, "Ptr", hFont, "Ptr")
+    }
+    Rect := Buffer(16, 0)
+    DllCall("DrawTextW", "Ptr", hDC, "WStr", Str, "Int", -1, "Ptr", Rect, "UInt", 0x400 | 0x20 | 0x800)  ; CALCRECT | SINGLELINE | NOPREFIX
+    return NumGet(Rect, 8, "Int")                   ; right edge = width
+}
+
 ; Tray tooltip: status plus the meter. Windows limits it to 127 characters.
 UpdateTip() {
     if (Connected)
@@ -205,11 +223,25 @@ UpdateTip() {
         Title := "WireSock: reconnecting" (Blocked ? " (kill switch on)" : "")
     else
         Title := "WireSock: disconnected"
-    Line := "────────────────"    ; 16 box-drawing characters (U+2500)
     Data := "Today ↓" FormatBytes(UsageDayRx) " ↑" FormatBytes(UsageDayTx)
           . "`nMonth ↓" FormatBytes(UsageMonthRx) " ↑" FormatBytes(UsageMonthTx)
           . "`nSession ↓" FormatBytes(SessionRx) " ↑" FormatBytes(SessionTx)
-    ; Windows cuts tooltips at 127 characters: shorten the title, never the numbers.
+
+    ; Divider (U+2500) spanning the widest line, measured in pixels in the tooltip's font.
+    ; Rounded up, so it reaches the edge rather than stopping just short.
+    static DashWidth := 0
+    if (!DashWidth)
+        DashWidth := Max(1, TextWidth("─"))
+    Widest := TextWidth(Title)
+    for L in StrSplit(Data, "`n")
+        Widest := Max(Widest, TextWidth(L))
+    Dashes := Max(8, Ceil(Widest / DashWidth))
+    ; Windows cuts tooltips at 127 characters: keep room for the numbers and some of the title.
+    Dashes := Min(Dashes, 127 - StrLen(Data) - 2 - Min(StrLen(Title), 20))
+    Dashes := Max(Dashes, 4)
+    Line := StrReplace(Format("{:" Dashes "}", ""), " ", "─")
+
+    ; If it's still too long, shorten the title, never the numbers.
     MaxTitle := 127 - StrLen(Line) - StrLen(Data) - 2
     if (StrLen(Title) > MaxTitle)
         Title := SubStr(Title, 1, MaxTitle - 1) "…"
