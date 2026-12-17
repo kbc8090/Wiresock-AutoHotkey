@@ -1,9 +1,9 @@
 # WireSock Tray
 
-<p>
-  <img src="icons/ovpn-green.svg" width="40" alt="Connected">
-  <img src="icons/ovpn-yellow.svg" width="40" alt="Connecting">
-  <img src="icons/ovpn-red.svg" width="40" alt="Disconnected">
+<p align="center">
+  <img src="icons/ovpn-green.svg" width="48" alt="Connected">&nbsp;&nbsp;&nbsp;
+  <img src="icons/ovpn-yellow.svg" width="48" alt="Connecting">&nbsp;&nbsp;&nbsp;
+  <img src="icons/ovpn-red.svg" width="48" alt="Disconnected">
 </p>
 
 A minimal system-tray controller for [WireSock](https://wiresock.net/) VPN profiles, written in [AutoHotkey v2](https://www.autohotkey.com/). It's the smallest setup I could come up with for switching between WireGuard profiles and tunneling only the apps I care about.
